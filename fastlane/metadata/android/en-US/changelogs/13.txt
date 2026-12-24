@@ -1,0 +1,8 @@
+Added
+- New condensed font, several new themes, support for dynamic theme based on wallpaper, and importing custom themes
+- Support for search, select and move multiple notes to any tab
+- Support for locking a tab with a pin, notes are encrypted in the sync file
+- Use quick note tile from app shortcut, quick tile, widget, or by setting Karui as Digital Assistant app of your device.
+- Toggle for Monday as first day of the week
+- Faster Startup
+- Pomodoro Timer

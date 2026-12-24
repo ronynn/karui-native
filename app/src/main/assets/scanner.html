@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden;position:fixed;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;font-family:system-ui,sans-serif;color:#EBDBB2}
+video{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:cover;pointer-events:none;display:none;background:#000}
+video.playing{display:block}
+#overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+#frame{width:70vmin;height:70vmin;border:2px solid #FABD2F;border-radius:14px;opacity:0;transition:opacity .2s}
+#frame.visible{opacity:1}
+#status{position:absolute;top:calc(50% - 35vmin - 44px);width:100%;text-align:center;color:#FABD2F;font-size:18px;font-weight:600;text-shadow:0 2px 8px #000}
+#hint{position:absolute;bottom:calc(50% - 35vmin - 30px);width:100%;text-align:center;color:#EBDBB2;font-size:13px;opacity:.85;text-shadow:0 2px 8px #000}
+#status.saved{color:#B8BB26}
+#status.error{color:#FB4934}
+
+/* Round icon buttons - no press animation */
+#close,#torch{position:fixed;top:56px;width:48px;height:48px;border-radius:24px;border:none;color:#EBDBB2;font-size:22px;cursor:pointer;z-index:20;display:flex;align-items:center;justify-content:center;padding:0;line-height:1;background:#3C3836}
+#close{right:16px}
+#torch{left:16px;font-size:18px;font-weight:700;font-family:ui-monospace,monospace}
+#close:active,#torch:active{background:#504945}
+#torch.on{background:#FABD2F;color:#282828}
+#torch.on:active{background:#D79921}
+
+#preview{position:fixed;left:16px;right:16px;bottom:120px;max-height:120px;overflow-y:auto;background:rgba(40,40,40,0.95);border:1px solid #504945;padding:12px;font-size:13px;line-height:1.4;color:#EBDBB2;z-index:8;display:none;-webkit-user-select:text;user-select:text;word-break:break-all;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#preview.visible{display:block}
+#preview-label{position:fixed;left:16px;right:16px;bottom:244px;font-size:11px;letter-spacing:.5px;color:#928374;z-index:8;display:none}
+#preview-label.visible{display:block}
+
+/* Square buttons - no radius, no animation, instant bg change on press */
+#controls{position:fixed;left:0;right:0;bottom:0;padding:16px 16px calc(20px + env(safe-area-inset-bottom,0px) + 40px);display:none;justify-content:center;gap:10px;flex-wrap:wrap;background:linear-gradient(to top,rgba(0,0,0,0.9),transparent);z-index:10}
+#controls.visible{display:flex}
+#controls button{background:#3C3836;color:#EBDBB2;border:none;padding:14px 22px;font-size:14px;font-weight:600;letter-spacing:.5px;cursor:pointer;min-width:90px}
+#controls button:active{background:#504945}
+#btn-save{background:#FABD2F;color:#282828}
+#btn-save:active{background:#D79921}
+
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#EBDBB2;font-size:14px;background:#000;z-index:5;text-align:center;padding:20px;white-space:pre-line}
+#loading.hidden{display:none}
+</style>
+</head>
+<body>
+
+<button id="close" title="Close">×</button>
+<button id="torch" title="Torch">T</button>
+
+<video id="v" autoplay playsinline webkit-playsinline disableremoteplayback muted></video>
+<canvas id="c" style="display:none"></canvas>
+
+<div id="loading">Starting camera…</div>
+
+<div id="overlay">
+  <div id="frame">
+    <div id="status"></div>
+    <div id="hint"></div>
+  </div>
+</div>
+
+<div id="preview-label">SCANNED TEXT</div>
+<div id="preview"></div>
+
+<div id="controls">
+  <button id="btn-save">SAVE</button>
+  <button id="btn-copy">COPY</button>
+  <button id="btn-rescan">SCAN AGAIN</button>
+</div>
+
+<script type="module">
+import * as qrModule from './qr-decode.js';
+const decode = qrModule.decode || qrModule.default || qrModule.decodeQR;
+
+const $ = id => document.getElementById(id);
+const video=$('v'), canvas=$('c'), ctx=canvas.getContext('2d',{willReadFrequently:true});
+const statusEl=$('status'), hintEl=$('hint'), frameEl=$('frame');
+const controls=$('controls'), loadingEl=$('loading');
+const previewEl=$('preview'), previewLabel=$('preview-label');
+const btnSave=$('btn-save'), btnCopy=$('btn-copy'), btnRescan=$('btn-rescan');
+const torchBtn=$('torch'), closeBtn=$('close');
+
+const HAS_ANDROID = typeof Android !== 'undefined' && Android && typeof Android.onScan === 'function';
+
+let scanning=true, lastScanData='', lastScanTime=0, stream=null, torchOn=false, currentPayload=null;
+
+btnSave.addEventListener('click', () => save());
+btnCopy.addEventListener('click', () => copy());
+btnRescan.addEventListener('click', () => rescan());
+torchBtn.addEventListener('click', () => toggleTorch());
+closeBtn.addEventListener('click', () => closeApp());
+
+function setUI(state, msg) {
+  statusEl.className='';
+  controls.classList.remove('visible');
+  previewEl.classList.remove('visible');
+  previewLabel.classList.remove('visible');
+  btnSave.style.display=btnCopy.style.display=btnRescan.style.display='none';
+
+  if(state==='scanning'){statusEl.textContent='';hintEl.textContent='Point at a Karui QR code';frameEl.classList.add('visible');}
+  else if(state==='partial'){statusEl.textContent=msg;hintEl.textContent='Point at the next QR code';frameEl.classList.add('visible');}
+  else if(state==='ready'){
+    statusEl.className='saved';statusEl.textContent='✓ '+msg;
+    hintEl.textContent='Review below, then save or copy';
+    controls.classList.add('visible');
+    btnSave.style.display=btnCopy.style.display=btnRescan.style.display='inline-block';
+    frameEl.classList.remove('visible');
+  }
+  else if(state==='error'){statusEl.className='error';statusEl.textContent='⚠ '+msg;hintEl.textContent='';frameEl.classList.remove('visible');}
+}
+
+function showPreview(text){currentPayload=text;previewEl.textContent=text;previewEl.classList.add('visible');previewLabel.classList.add('visible');}
+function clearPreview(){currentPayload=null;previewEl.textContent='';previewEl.classList.remove('visible');previewLabel.classList.remove('visible');}
+
+function bridgeOnScan(text){
+  if (HAS_ANDROID) {
+    try { return JSON.parse(Android.onScan(text)); }
+    catch (e) { return { type: 'error', message: 'Bridge error' }; }
+  }
+  const preview = text.length > 60 ? text.slice(0, 60) + '…' : text;
+  return { type: 'ready', summary: preview };
+}
+
+function bridgeSave(){
+  if (HAS_ANDROID) {
+    try { return JSON.parse(Android.save()); }
+    catch (e) { return { ok: false, message: 'Bridge error' }; }
+  }
+  if (currentPayload && navigator.clipboard) navigator.clipboard.writeText(currentPayload).catch(()=>{});
+  return { ok: true };
+}
+
+function bridgeCopy(){
+  if (HAS_ANDROID) {
+    try { return JSON.parse(Android.copy()); }
+    catch (e) { return { ok: false }; }
+  }
+  if (currentPayload && navigator.clipboard) navigator.clipboard.writeText(currentPayload).catch(()=>{});
+  return { ok: true };
+}
+
+function bridgeRescan(){ if (HAS_ANDROID) { try { Android.rescan(); } catch (e) {} } }
+function bridgeClose(){ if (HAS_ANDROID) { try { Android.close(); } catch (e) {} } else stopStream(); }
+
+async function toggleTorch(){
+  if (!stream) return;
+  const track = stream.getVideoTracks()[0];
+  if (!track) return;
+  const caps = track.getCapabilities();
+  if (!caps.torch) { torchBtn.style.display = 'none'; return; }
+
+  // Optimistic UI — flip visual state immediately. The physical LED takes
+  // ~200 ms to warm up; there's nothing to optimize on the hardware side,
+  // but the button feels instant this way.
+  torchOn = !torchOn;
+  torchBtn.classList.toggle('on', torchOn);
+
+  try {
+    await track.applyConstraints({advanced: [{torch: torchOn}]});
+  } catch (e) {
+    // Revert if the constraint failed
+    torchOn = !torchOn;
+    torchBtn.classList.toggle('on', torchOn);
+  }
+}
+
+function stopStream(){if(stream){try{stream.getTracks().forEach(t=>t.stop());}catch(e){}stream=null;}}
+
+async function start(){
+  if(typeof decode!=='function'){
+    loadingEl.textContent='QR decoder not loaded.\nExports: '+Object.keys(qrModule).join(', ');
+    setUI('error','Decoder missing');return;
+  }
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    loadingEl.textContent='Camera not supported.';
+    setUI('error','No camera support');return;
+  }
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}});
+    video.srcObject=stream;
+    video.removeAttribute('controls');
+    video.controls=false;
+    const track=stream.getVideoTracks()[0];
+    if(track){const caps=track.getCapabilities();if(!caps.torch)torchBtn.style.display='none';}
+    video.addEventListener('playing',()=>{
+      video.classList.add('playing');
+      loadingEl.classList.add('hidden');
+      setUI('scanning','');
+      requestAnimationFrame(tick);
+    },{once:true});
+    await video.play();
+  }catch(e){
+    loadingEl.textContent='Could not start camera.\n'+(e.name||'Error')+': '+(e.message||'unknown');
+    setUI('error','Camera failed');
+  }
+}
+
+function tick(){
+  if(!scanning){requestAnimationFrame(tick);return;}
+  if(video.readyState>=2&&video.videoWidth>0){
+    const w=video.videoWidth,h=video.videoHeight;
+    if(canvas.width!==w)canvas.width=w;
+    if(canvas.height!==h)canvas.height=h;
+    try{
+      ctx.drawImage(video,0,0,w,h);
+      const imageData=ctx.getImageData(0,0,w,h);
+      let result=null;
+      try{result=decode(imageData,{tryHarder:true});}catch(e){}
+      if(result){
+        const text=result.text||(typeof result==='string'?result:null);
+        if(text){
+          const now=Date.now();
+          if(text!==lastScanData||now-lastScanTime>1500){
+            lastScanData=text;lastScanTime=now;handleScan(text);
+          }
+        }
+      }
+    }catch(e){console.warn('Scanner frame error:',e);}
+  }
+  requestAnimationFrame(tick);
+}
+
+function handleScan(text){
+  const result=bridgeOnScan(text);
+  if(result.type==='chunk')setUI('partial','Scanned '+result.received+'/'+result.total);
+  else if(result.type==='ready'){scanning=false;setUI('ready',result.summary);showPreview(text);}
+  else if(result.type==='error'){
+    setUI('error',result.message);
+    setTimeout(()=>{if(scanning)setUI('scanning','');},1800);
+  }
+}
+
+function save(){
+  if(!currentPayload)return;
+  const r=bridgeSave();
+  if(r.ok){setUI('ready','Saved — closing…');setTimeout(()=>bridgeClose(),600);}
+  else setUI('error',r.message||'Save failed');
+}
+
+function copy(){
+  if(!currentPayload)return;
+  const r=bridgeCopy();
+  if(r.ok){statusEl.textContent='✓ Copied';statusEl.className='saved';}
+}
+
+function rescan(){bridgeRescan();lastScanData='';scanning=true;clearPreview();setUI('scanning','');}
+function closeApp(){stopStream();bridgeClose();}
+
+window.addEventListener('pagehide',stopStream);
+window.addEventListener('beforeunload',stopStream);
+
+start();
+</script>
+</body>
+</html>

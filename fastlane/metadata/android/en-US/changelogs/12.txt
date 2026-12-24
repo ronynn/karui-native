@@ -1,0 +1,6 @@
+Achieved Perfection
+
+- Performance Enhancements, landscape UI fixes
+- Added: Widgets now supports more fonts
+- Added: Expand collapse buttons for long notes so that they dont appear as text bars
+- Added: QR share for notes and note tabs, import qr data

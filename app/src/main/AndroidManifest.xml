@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
+
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+  <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.CAMERA" />
+  
+  <application
+    android:allowBackup="true"
+    android:icon="@mipmap/ic_launcher"
+    android:label="@string/app_name"
+    android:theme="@style/AppTheme"
+    tools:ignore="GoogleAppIndexingWarning">
+
+    <activity
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+      android:name="io.github.ronynn.karui.MainActivity"
+      android:exported="true"
+      android:launchMode="singleTask"
+      android:resizeableActivity="true"
+      android:allowEmbedded="true">
+
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+
+      <intent-filter>
+        <action android:name="android.intent.action.ASSIST" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+
+      <meta-data
+        android:name="android.app.shortcuts"
+        android:resource="@xml/shortcuts" />
+
+    </activity>
+
+    <activity
+      android:name=".ProcessTextActivity"
+      android:theme="@android:style/Theme.Translucent.NoTitleBar"
+      android:excludeFromRecents="true"
+      android:exported="true">
+      <intent-filter android:label="Copy to Karui">
+        <action android:name="android.intent.action.PROCESS_TEXT" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+      </intent-filter>
+      <intent-filter android:label="Karui">
+        <action android:name="android.intent.action.SEND" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="text/plain" />
+      </intent-filter>
+    </activity>
+
+    <receiver android:name=".NoteReplyReceiver" android:exported="false" />
+
+    <activity
+      android:name=".WidgetConfigActivity"
+      android:exported="true"
+      android:taskAffinity=""
+      android:excludeFromRecents="true"
+      android:launchMode="singleInstance"
+      android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+      </intent-filter>
+    </activity>
+
+    <receiver android:name=".WidgetToggleReceiver" android:exported="false" />
+
+    <receiver android:name=".NotesWidgetProvider" android:exported="true">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+        <action android:name="io.github.ronynn.karui.ACTION_NOTE_ADDED" />
+      </intent-filter>
+      <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/notes_widget_info" />
+    </receiver>
+
+    <receiver android:name=".CalendarNotificationReceiver" android:exported="false" />
+
+    <receiver android:name=".BootReceiver" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+
+    <service
+      android:name=".NotesWidgetService"
+      android:permission="android.permission.BIND_REMOTEVIEWS"
+      android:exported="false" />
+
+    <!-- NEW: Quick Settings Tile -->
+    <service
+      android:name=".FloatingWindowService"
+      android:exported="false" />
+    
+    <service
+      android:name=".PomodoroFloatingService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="Draggable pomodoro countdown overlay shown while the timer runs" />
+    </service>
+
+    <service
+      android:name=".KaruiTileService"
+      android:label="Karui Tile"
+      android:icon="@drawable/ic_note"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
+
+
+    <activity
+    android:name=".ScannerActivity"
+    android:exported="true"
+    android:theme="@android:style/Theme.Material.NoActionBar"
+    android:screenOrientation="portrait" />
+
+<service
+    android:name=".KaruiScanTileService"
+    android:label="Scan into Karui"
+    android:icon="@drawable/ic_qr_scan"
+    android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+    android:exported="true">
+  <intent-filter>
+    <action android:name="android.service.quicksettings.action.QS_TILE" />
+  </intent-filter>
+</service>
+
+
+<!-- Voice interaction -->
+<service
+    android:name=".KaruiVoiceInteractionService"
+    android:exported="true"
+    android:permission="android.permission.BIND_VOICE_INTERACTION">
+    <meta-data
+        android:name="android.voice_interaction"
+        android:resource="@xml/interaction_service" />
+    <intent-filter>
+        <action android:name="android.service.voice.VoiceInteractionService" />
+    </intent-filter>
+</service>
+
+<service
+    android:name=".KaruiSessionService"
+    android:exported="true"
+    android:permission="android.permission.BIND_VOICE_INTERACTION" />
+
+<service
+    android:name=".KaruiRecognitionService"
+    android:exported="true"
+    android:permission="android.permission.BIND_VOICE_INTERACTION" />
+
+
+    
+  </application>
+</manifest>
