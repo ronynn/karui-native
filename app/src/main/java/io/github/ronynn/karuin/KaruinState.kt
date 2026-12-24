@@ -94,12 +94,13 @@ class KaruinState(private val context: Context)
       runCatching {
         val obj = JSONObject(metaRaw)
         val keys = obj.keys()
+        var idx = 0L
         while (keys.hasNext())
         {
           val k = keys.next()
           val m = obj.optJSONObject(k) ?: continue
           val salt = m.optString("lockSalt", "").ifBlank { null }
-          val id = m.optString("id", k)
+          val id = m.optLong("id", System.currentTimeMillis() + idx++)
           categoryMeta[k] = CategoryMeta(
             id = id,
             updatedAt = m.optLong("updatedAt", 0L),

@@ -3,7 +3,6 @@ package io.github.ronynn.karuin
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import java.util.UUID
 
 class MarkdownSyncManager(private val context: Context)
 {
@@ -47,12 +46,12 @@ class MarkdownSyncManager(private val context: Context)
         ?: return false
       val (cats, imported) = CleanMarkdownCodec.decode(text, state.notes)
       val now = System.currentTimeMillis()
-      for (c in cats)
+      for ((idx, c) in cats.withIndex())
       {
         if (!state.categories.contains(c)) state.categories.add(c)
         state.categoryMeta.putIfAbsent(
           c,
-          CategoryMeta(id = UUID.randomUUID().toString(), updatedAt = now)
+          CategoryMeta(id = now + idx, updatedAt = now)
         )
       }
       val byId = state.notes.associateBy { it.id }.toMutableMap()
