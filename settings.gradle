@@ -1,1 +1,12 @@
+pluginManagement
+{
+  repositories
+  {
+    google()
+    mavenCentral()
+    gradlePluginPortal()
+  }
+}
+
+rootProject.name = "karuin"
 include ':app'
