@@ -51,6 +51,7 @@ class KaruinState(private val context: Context)
     return salt.contains(":") && !unlockedTabs.contains(tab)
   }
 
+  // --- SECTION: PREFERENCES ---
   fun loadPrefs()
   {
     currentScreen = prefs.getInt("currentScreen", 0)
@@ -98,8 +99,9 @@ class KaruinState(private val context: Context)
           val k = keys.next()
           val m = obj.optJSONObject(k) ?: continue
           val salt = m.optString("lockSalt", "").ifBlank { null }
+          val id = m.optString("id", k)
           categoryMeta[k] = CategoryMeta(
-            createdAt = m.optLong("createdAt", 0L),
+            id = id,
             updatedAt = m.optLong("updatedAt", 0L),
             lockSalt = salt
           )
@@ -120,7 +122,7 @@ class KaruinState(private val context: Context)
     for ((k, v) in categoryMeta)
     {
       metaObj.put(k, JSONObject().apply {
-        put("createdAt", v.createdAt)
+        put("id", v.id)
         put("updatedAt", v.updatedAt)
         put("lockSalt", v.lockSalt ?: JSONObject.NULL)
       })
@@ -149,6 +151,7 @@ class KaruinState(private val context: Context)
       .apply()
   }
 
+  // --- SECTION: SERIALIZATION ---
   private fun parseNotesArray(raw: String?, out: MutableList<NoteItem>)
   {
     if (raw.isNullOrBlank()) return
@@ -157,6 +160,7 @@ class KaruinState(private val context: Context)
       for (i in 0 until arr.length())
       {
         val o = arr.optJSONObject(i) ?: continue
+        val groupId: Long? = if (o.isNull("groupId")) null else o.optLong("groupId", 0L).takeIf { it != 0L }
         out.add(
           NoteItem(
             id = o.optLong("id", System.currentTimeMillis() + i),
@@ -166,7 +170,7 @@ class KaruinState(private val context: Context)
             pinned = o.optBoolean("pinned", false),
             updatedAt = o.optLong("updatedAt", 0L),
             scheduledDate = o.optString("scheduledDate", "").ifBlank { null },
-            groupId = o.optString("groupId", "").ifBlank { null },
+            groupId = groupId,
             encryptedText = o.optString("encryptedText", "").ifBlank { null }
           )
         )
