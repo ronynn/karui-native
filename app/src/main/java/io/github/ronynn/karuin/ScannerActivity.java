@@ -55,7 +55,9 @@ public class ScannerActivity extends Activity
         && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
     {
       if (shouldShowRequestPermissionRationale(Manifest.permission.CAMERA))
+      {
         Toast.makeText(this, "Camera is needed to scan QR codes", Toast.LENGTH_LONG).show();
+      }
       requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_PERMISSION_REQUEST);
       return;
     }
@@ -72,8 +74,7 @@ public class ScannerActivity extends Activity
     }
     else
     {
-      Toast.makeText(this, "Camera permission required. Enable it in Settings.",
-          Toast.LENGTH_LONG).show();
+      Toast.makeText(this, "Camera permission required. Enable it in Settings.", Toast.LENGTH_LONG).show();
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M)
       {
         Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -92,8 +93,8 @@ public class ScannerActivity extends Activity
     WebSettings ws = mWebView.getSettings();
     ws.setJavaScriptEnabled(true);
     ws.setDomStorageEnabled(true);
-    ws.setAllowFileAccess(true);
-    ws.setAllowContentAccess(true);
+    ws.setAllowFileAccess(false);
+    ws.setAllowContentAccess(false);
     ws.setMediaPlaybackRequiresUserGesture(false);
     ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
 
@@ -107,6 +108,7 @@ public class ScannerActivity extends Activity
         String path = url.substring("https://karui.local/".length());
         int q = path.indexOf('?');
         if (q >= 0) path = path.substring(0, q);
+        if (path.isEmpty()) path = "scanner.html";
         try
         {
           InputStream is = getAssets().open(path);
@@ -114,7 +116,11 @@ public class ScannerActivity extends Activity
         }
         catch (IOException e)
         {
-          return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+          return new WebResourceResponse(
+              "text/plain",
+              "UTF-8",
+              404,
+              "Not Found",
               Collections.singletonMap("Content-Type", "text/plain"),
               new ByteArrayInputStream("Not found".getBytes()));
         }
@@ -156,6 +162,7 @@ public class ScannerActivity extends Activity
     if (path.endsWith(".html")) return "text/html";
     if (path.endsWith(".js")) return "application/javascript";
     if (path.endsWith(".css")) return "text/css";
+    if (path.endsWith(".svg")) return "image/svg+xml";
     return "application/octet-stream";
   }
 
@@ -200,8 +207,13 @@ public class ScannerActivity extends Activity
         JSONArray arr = new JSONArray(existing);
         arr.put(mReadyPayload);
         prefs.edit().putString(KEY_PENDING_IMPORT, arr.toString()).apply();
+
+        Intent updateIntent = new Intent(MainActivity.ACTION_NOTE_ADDED);
+        updateIntent.setPackage(getPackageName());
+        sendBroadcast(updateIntent);
+
         runOnUiThread(() -> {
-          Toast.makeText(ScannerActivity.this, "Saved to Karui", Toast.LENGTH_SHORT).show();
+          Toast.makeText(ScannerActivity.this, "Saved to Karuin", Toast.LENGTH_SHORT).show();
           finish();
         });
         return "{\"ok\":true}";
@@ -218,7 +230,9 @@ public class ScannerActivity extends Activity
         runOnUiThread(() -> {
           ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
           if (cm != null)
-            cm.setPrimaryClip(ClipData.newPlainText("Karui scan", mReadyPayload));
+          {
+            cm.setPrimaryClip(ClipData.newPlainText("Karuin scan", mReadyPayload));
+          }
           Toast.makeText(ScannerActivity.this, "Copied", Toast.LENGTH_SHORT).show();
         });
         return "{\"ok\":true}";
@@ -230,7 +244,10 @@ public class ScannerActivity extends Activity
     public void rescan()
     {
       runOnUiThread(() -> {
-        mBatchId = null; mBatchTotal = 0; mChunks.clear(); mReadyPayload = null;
+        mBatchId = null;
+        mBatchTotal = 0;
+        mChunks.clear();
+        mReadyPayload = null;
       });
     }
 
@@ -252,13 +269,24 @@ public class ScannerActivity extends Activity
       if (parts.length < 5) return jsonError("Malformed chunk");
       String id = parts[1];
       int seq, total;
-      try { seq = Integer.parseInt(parts[2]); total = Integer.parseInt(parts[3]); }
+      try
+      {
+        seq = Integer.parseInt(parts[2]);
+        total = Integer.parseInt(parts[3]);
+      }
       catch (NumberFormatException e) { return jsonError("Malformed chunk"); }
       String data = parts[4];
 
       if (mBatchId != null && !mBatchId.equals(id))
-        return jsonError("Mixing QR batches — tap SCAN AGAIN");
-      if (mBatchId == null) { mBatchId = id; mBatchTotal = total; mChunks.clear(); }
+      {
+        return jsonError("Mixing QR batches - tap SCAN AGAIN");
+      }
+      if (mBatchId == null)
+      {
+        mBatchId = id;
+        mBatchTotal = total;
+        mChunks.clear();
+      }
       mChunks.put(seq, data);
 
       if (mChunks.size() == mBatchTotal)
@@ -277,7 +305,8 @@ public class ScannerActivity extends Activity
     }
 
     mReadyPayload = raw;
-    mBatchId = null; mChunks.clear();
+    mBatchId = null;
+    mChunks.clear();
     return jsonReady(summarize(raw));
   }
 
@@ -294,12 +323,12 @@ public class ScannerActivity extends Activity
           String tab = o.optString("t", "?");
           JSONArray notes = o.optJSONArray("n");
           int count = notes != null ? notes.length() : 0;
-          return "Tab \"" + tab + "\" — " + count + " note" + (count == 1 ? "" : "s");
+          return "Tab \"" + tab + "\" - " + count + " note" + (count == 1 ? "" : "s");
         }
       }
       catch (Exception ignored) {}
     }
-    String preview = trimmed.length() > 40 ? trimmed.substring(0, 40) + "…" : trimmed;
+    String preview = trimmed.length() > 40 ? trimmed.substring(0, 40) + "..." : trimmed;
     return "Note: " + preview;
   }
 
@@ -308,7 +337,8 @@ public class ScannerActivity extends Activity
     try
     {
       JSONObject o = new JSONObject();
-      o.put("type", "ready"); o.put("summary", summary);
+      o.put("type", "ready");
+      o.put("summary", summary);
       return o.toString();
     }
     catch (Exception e) { return "{\"type\":\"ready\",\"summary\":\"Ready\"}"; }
@@ -319,7 +349,8 @@ public class ScannerActivity extends Activity
     try
     {
       JSONObject o = new JSONObject();
-      o.put("type", "error"); o.put("message", msg);
+      o.put("type", "error");
+      o.put("message", msg);
       return o.toString();
     }
     catch (Exception e) { return "{\"type\":\"error\",\"message\":\"Error\"}"; }

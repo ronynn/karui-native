@@ -18,6 +18,7 @@ import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,9 +31,9 @@ public class NotesRemoteViewsFactory implements RemoteViewsService.RemoteViewsFa
 
   public static class NoteItem
   {
-    public String text;
-    public boolean completed;
-    public String raw;
+    public final String text;
+    public final boolean completed;
+    public final String raw;
 
     public NoteItem(String text, boolean completed, String raw)
     {
@@ -50,31 +51,28 @@ public class NotesRemoteViewsFactory implements RemoteViewsService.RemoteViewsFa
   }
 
   @Override
-  public void onCreate() { }
+  public void onCreate() {}
 
   @Override
   public void onDataSetChanged()
   {
     mNotes.clear();
 
+    SharedPreferences statePrefs = mContext.getSharedPreferences("karuin_state", Context.MODE_PRIVATE);
+    String fallbackTab = statePrefs.getString("activeCategory", "Inbox");
+    if (fallbackTab == null || fallbackTab.trim().isEmpty()) fallbackTab = "Inbox";
+
     SharedPreferences widgetPrefs = mContext.getSharedPreferences("widget_prefs", Context.MODE_PRIVATE);
-    String targetTab = widgetPrefs.getString("widget_tab_" + mAppWidgetId, "Main");
-    mFontFamily = widgetPrefs.getString("widget_font_" + mAppWidgetId, "sans-serif");
-    if ("DEFAULT".equals(mFontFamily)) mFontFamily = "sans-serif";
-    else if ("MONOSPACE".equals(mFontFamily)) mFontFamily = "monospace";
+    String targetTab = widgetPrefs.getString("widget_tab_" + mAppWidgetId, fallbackTab);
+    if (targetTab == null || targetTab.trim().isEmpty()) targetTab = fallbackTab;
+
+    mFontFamily = normalizeFont(widgetPrefs.getString("widget_font_" + mAppWidgetId, "sans-serif"));
 
     try
     {
-      // 1. Pending notes for this tab FIRST — newest at top.
-      //    These are notes captured via widget + button, floating window,
-      //    status bar reply, or share intent that haven't been synced to
-      //    the file yet (MainActivity isn't running to consume the queue).
       loadPendingNotesForTab(targetTab);
 
-      // 2. Then the synced file contents below.
-      SharedPreferences syncPrefs = mContext.getSharedPreferences("sync_prefs", Context.MODE_PRIVATE);
-      String uriStr = syncPrefs.getString("sync_file_uri", null);
-
+      String uriStr = resolveSyncUri(statePrefs);
       boolean loadedFromSync = false;
       if (uriStr != null && !uriStr.isEmpty())
       {
@@ -83,31 +81,36 @@ public class NotesRemoteViewsFactory implements RemoteViewsService.RemoteViewsFa
 
       if (!loadedFromSync)
       {
-        loadFromSharedPreferences(targetTab);
+        loadFromSharedPreferences(statePrefs, targetTab);
       }
     }
-    catch (Throwable t)
-    {
-      t.printStackTrace();
-    }
+    catch (Throwable ignored) {}
   }
 
-  /**
-   * Reads pending_notes_json from the queue and prepends items whose
-   * target tab matches the widget's tab. Pending notes are shown newest-
-   * first at the top of the list, so a note captured from the floating
-   * window appears in the widget immediately even before MainActivity
-   * opens to sync the queue to disk.
-   *
-   * Once MainActivity runs and consumes the queue, these notes disappear
-   * from here and re-appear from loadFromMarkdownUri as normal synced
-   * notes. No duplication because the queue is cleared on sync.
-   */
+  private String normalizeFont(String raw)
+  {
+    if (raw == null || raw.trim().isEmpty() || "DEFAULT".equals(raw)) return "sans-serif";
+    if ("MONOSPACE".equals(raw)) return "monospace";
+    return raw;
+  }
+
+  private String resolveSyncUri(SharedPreferences statePrefs)
+  {
+    SharedPreferences syncPrefs = mContext.getSharedPreferences("sync_prefs", Context.MODE_PRIVATE);
+    String uriStr = syncPrefs.getString("sync_file_uri", null);
+    if (uriStr != null && !uriStr.trim().isEmpty()) return uriStr.trim();
+
+    String stateUri = statePrefs.getString("syncFileUri", null);
+    if (stateUri != null && !stateUri.trim().isEmpty()) return stateUri.trim();
+    return null;
+  }
+
+  // --- SECTION: QUEUE & FILE LOADERS ---
   private void loadPendingNotesForTab(String targetTab)
   {
     SharedPreferences queue = mContext.getSharedPreferences("note_queue", Context.MODE_PRIVATE);
     String json = queue.getString("pending_notes_json", "[]");
-    if (json.equals("[]") || json.isEmpty()) return;
+    if (json == null || json.isEmpty() || "[]".equals(json)) return;
 
     try
     {
@@ -115,23 +118,16 @@ public class NotesRemoteViewsFactory implements RemoteViewsService.RemoteViewsFa
       List<NoteItem> pending = new ArrayList<>();
       for (int i = 0; i < arr.length(); i++)
       {
-        JSONObject item = arr.getJSONObject(i);
+        JSONObject item = arr.optJSONObject(i);
+        if (item == null) continue;
         String text = item.optString("text", "");
         String tab = item.optString("tab", "Inbox");
-        if (text.isEmpty()) continue;
-        if (!tab.equalsIgnoreCase(targetTab)) continue;
+        if (text.isEmpty() || !tab.equalsIgnoreCase(targetTab)) continue;
         pending.add(new NoteItem(text, false, "- [ ] " + text));
       }
-      if (!pending.isEmpty())
+      for (int i = pending.size() - 1; i >= 0; i--)
       {
-        // Newest at the very top. Pending notes are appended to the array
-        // in add order, so reverse to get the last-added first.
-        List<NoteItem> toPrepend = new ArrayList<>(pending.size());
-        for (int i = pending.size() - 1; i >= 0; i--)
-        {
-          toPrepend.add(pending.get(i));
-        }
-        mNotes.addAll(0, toPrepend);
+        mNotes.add(0, pending.get(i));
       }
     }
     catch (Exception ignored) {}
@@ -152,29 +148,32 @@ public class NotesRemoteViewsFactory implements RemoteViewsService.RemoteViewsFa
       InputStream inputStream = mContext.getContentResolver().openInputStream(uri);
       if (inputStream == null) return false;
 
-      BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream));
-      String line;
-      String currentCategory = "Main";
-
-      while ((line = reader.readLine()) != null)
+      String currentCategory = "Inbox";
+      try (BufferedReader reader = new BufferedReader(
+        new InputStreamReader(inputStream, StandardCharsets.UTF_8)))
       {
-        String trimmed = line.trim();
-        if (trimmed.startsWith("## "))
+        String line;
+        while ((line = reader.readLine()) != null)
         {
-          currentCategory = trimmed.replace("## ", "").replaceAll("<!--.*?-->", "").trim();
-        }
-        else if ((trimmed.startsWith("- [ ]") || trimmed.startsWith("- [x]") || trimmed.startsWith("- [X]"))
-                 && currentCategory.equalsIgnoreCase(targetTab))
-        {
-          boolean completed = trimmed.startsWith("- [x]") || trimmed.startsWith("- [X]");
-          String content = trimmed.substring(5).replaceAll("<!--.*?-->", "").trim();
-          if (!content.isEmpty())
+          String trimmed = line.trim();
+          if (trimmed.startsWith("## "))
           {
-            mNotes.add(new NoteItem(content, completed, line));
+            currentCategory = trimmed.substring(3).replaceAll("<!--.*?-->", "").trim();
+            if (currentCategory.isEmpty()) currentCategory = "Inbox";
+          }
+          else if (currentCategory.equalsIgnoreCase(targetTab) && isChecklistLine(trimmed))
+          {
+            boolean completed = trimmed.startsWith("- [x]") || trimmed.startsWith("- [X]");
+            String content = trimmed.length() > 5
+              ? trimmed.substring(5).replaceAll("<!--.*?-->", "").trim()
+              : "";
+            if (!content.isEmpty())
+            {
+              mNotes.add(new NoteItem(content, completed, line));
+            }
           }
         }
       }
-      reader.close();
       return true;
     }
     catch (Exception e)
@@ -183,10 +182,19 @@ public class NotesRemoteViewsFactory implements RemoteViewsService.RemoteViewsFa
     }
   }
 
-  private void loadFromSharedPreferences(String targetTab)
+  private boolean isChecklistLine(String trimmed)
   {
-    SharedPreferences prefs = mContext.getSharedPreferences("note_queue", Context.MODE_PRIVATE);
-    String jsonStr = prefs.getString("notes_data", null);
+    return trimmed.startsWith("- [ ]") || trimmed.startsWith("- [x]") || trimmed.startsWith("- [X]");
+  }
+
+  private void loadFromSharedPreferences(SharedPreferences statePrefs, String targetTab)
+  {
+    String jsonStr = statePrefs.getString("notes_json", null);
+    if (jsonStr == null || jsonStr.trim().isEmpty())
+    {
+      SharedPreferences queue = mContext.getSharedPreferences("note_queue", Context.MODE_PRIVATE);
+      jsonStr = queue.getString("notes_data", null);
+    }
     if (jsonStr == null || jsonStr.trim().isEmpty()) return;
 
     try
@@ -197,20 +205,19 @@ public class NotesRemoteViewsFactory implements RemoteViewsService.RemoteViewsFa
         JSONObject obj = array.optJSONObject(i);
         if (obj == null) continue;
 
-        String category = obj.optString("category", "Main");
-        if (category.equalsIgnoreCase(targetTab))
+        String category = obj.optString("category", "Inbox");
+        if (!category.equalsIgnoreCase(targetTab)) continue;
+
+        String text = obj.optString("text", "");
+        boolean completed = obj.optBoolean("completed", false);
+        if (!text.isEmpty())
         {
-          String text = obj.optString("text", "");
-          boolean completed = obj.optBoolean("completed", false);
-          if (!text.isEmpty())
-          {
-            String rawMark = completed ? "- [x] " : "- [ ] ";
-            mNotes.add(new NoteItem(text, completed, rawMark + text));
-          }
+          String rawMark = completed ? "- [x] " : "- [ ] ";
+          mNotes.add(new NoteItem(text, completed, rawMark + text));
         }
       }
     }
-    catch (Exception e) { }
+    catch (Exception ignored) {}
   }
 
   @Override

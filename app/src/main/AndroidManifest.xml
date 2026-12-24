@@ -19,25 +19,26 @@
     android:theme="@style/AppTheme"
     tools:ignore="GoogleAppIndexingWarning">
 
-    <activity
-      android:name=".MainActivity"
-      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
-      android:exported="true"
-      android:launchMode="singleTask"
-      android:resizeableActivity="true"
-      android:allowEmbedded="true">
-      <intent-filter>
-        <action android:name="android.intent.action.MAIN" />
-        <category android:name="android.intent.category.LAUNCHER" />
-      </intent-filter>
-      <intent-filter>
-        <action android:name="android.intent.action.ASSIST" />
-        <category android:name="android.intent.category.DEFAULT" />
-      </intent-filter>
-      <meta-data
-        android:name="android.app.shortcuts"
-        android:resource="@xml/shortcuts" />
-    </activity>
+<activity
+  android:name=".MainActivity"
+  android:screenOrientation="portrait"
+  android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
+  android:exported="true"
+  android:launchMode="singleTask"
+  android:resizeableActivity="true"
+  android:allowEmbedded="true">
+  <intent-filter>
+    <action android:name="android.intent.action.MAIN" />
+    <category android:name="android.intent.category.LAUNCHER" />
+  </intent-filter>
+  <intent-filter>
+    <action android:name="android.intent.action.ASSIST" />
+    <category android:name="android.intent.category.DEFAULT" />
+  </intent-filter>
+  <meta-data
+    android:name="android.app.shortcuts"
+    android:resource="@xml/shortcuts" />
+</activity>
 
     <activity
       android:name=".ProcessTextActivity"

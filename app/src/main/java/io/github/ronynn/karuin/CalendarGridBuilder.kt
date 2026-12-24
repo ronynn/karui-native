@@ -2,8 +2,9 @@ package io.github.ronynn.karuin
 
 import android.content.Context
 import android.graphics.Typeface
+import android.text.InputType
 import android.view.Gravity
-import android.view.View
+import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -121,21 +122,13 @@ class CalendarGridBuilder(
     }
     val maxDays = firstCal.getActualMaximum(Calendar.DAY_OF_MONTH)
     val rawDow = firstCal.get(Calendar.DAY_OF_WEEK)
-    val offset = if (state.weekStartsMonday)
-    {
-      (rawDow + 5) % 7
-    }
-    else
-    {
-      rawDow - 1
-    }
+    val offset = if (state.weekStartsMonday) (rawDow + 5) % 7 else rawDow - 1
 
     val todayCal = Calendar.getInstance()
     val isCurrentMonth = todayCal.get(Calendar.YEAR) == year && todayCal.get(Calendar.MONTH) == month
     val todayDay = todayCal.get(Calendar.DAY_OF_MONTH)
 
-    val totalCells = 42
-    for (cell in 0 until totalCells)
+    for (cell in 0 until 42)
     {
       val dayNum = cell - offset + 1
       val cellView = TextView(context).apply {
@@ -184,41 +177,78 @@ class CalendarGridBuilder(
     val scheduled = state.notes.filter { it.scheduledDate == isoDate }
     val summary = if (scheduled.isEmpty())
     {
-      "No scheduled notes"
+      "No notes on $isoDate"
     }
     else
     {
       scheduled.joinToString("\n") { (if (it.completed) "[x] " else "[ ] ") + it.text }
     }
 
-    val candidates = state.notes.filter { it.scheduledDate != isoDate }
-    val labels = mutableListOf<String>()
-    if (scheduled.isNotEmpty()) labels.add("Clear dates on this day")
-    for (n in candidates.take(15)) labels.add("Schedule: ${n.text.take(36)}")
+    val options = mutableListOf("Add note to $isoDate")
+    if (scheduled.isNotEmpty()) options.add("Clear dates on this day")
+    val candidates = state.notes.filter { it.scheduledDate != isoDate }.take(10)
+    for (n in candidates) options.add("Attach existing: ${n.text.take(32)}")
 
-    val builder = AlertDialog.Builder(context)
+    AlertDialog.Builder(context)
       .setTitle(isoDate)
       .setMessage(summary)
-
-    if (labels.isNotEmpty())
-    {
-      builder.setItems(labels.toTypedArray()) { _, which ->
-        if (scheduled.isNotEmpty() && which == 0)
+      .setItems(options.toTypedArray()) { _, which ->
+        if (which == 0)
+        {
+          promptNewNoteForDate(isoDate, state, container, palette)
+          return@setItems
+        }
+        if (scheduled.isNotEmpty() && which == 1)
         {
           scheduled.forEach { it.scheduledDate = null }
         }
         else
         {
-          val offsetIdx = if (scheduled.isNotEmpty()) which - 1 else which
-          candidates.getOrNull(offsetIdx)?.scheduledDate = isoDate
+          val offset = if (scheduled.isNotEmpty()) 2 else 1
+          candidates.getOrNull(which - offset)?.scheduledDate = isoDate
         }
         state.persistPrefs()
         onStateChanged()
         render(container, state, palette)
       }
-    }
+      .setNegativeButton("Close", null)
+      .show()
+  }
 
-    builder.setPositiveButton("Close", null).show()
+  private fun promptNewNoteForDate(
+    isoDate: String,
+    state: KaruinState,
+    container: LinearLayout,
+    palette: ThemePalette
+  )
+  {
+    val input = EditText(context).apply {
+      hint = "Note for $isoDate"
+      inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+    }
+    AlertDialog.Builder(context)
+      .setTitle("New note ($isoDate)")
+      .setView(input)
+      .setPositiveButton("Add") { _, _ ->
+        val text = input.text.toString().trim()
+        if (text.isNotEmpty())
+        {
+          val tab = state.calendarTabName.ifBlank { state.activeCategory }
+          if (!state.categories.contains(tab)) state.categories.add(tab)
+          val note = NoteItem(
+            id = System.currentTimeMillis(),
+            text = text,
+            category = tab,
+            scheduledDate = isoDate
+          )
+          if (state.addNoteBottom) state.notes.add(note) else state.notes.add(0, note)
+          state.persistPrefs()
+          onStateChanged()
+          render(container, state, palette)
+        }
+      }
+      .setNegativeButton("Cancel", null)
+      .show()
   }
 
   private fun shiftMonth(delta: Int)

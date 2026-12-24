@@ -1,11 +1,13 @@
 package io.github.ronynn.karuin
 
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -13,6 +15,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
@@ -51,13 +54,16 @@ class MainActivity : AppCompatActivity()
   private var dragHelper: ItemTouchHelper? = null
 
   private lateinit var topBar: View
+  private lateinit var topFade: View
+  private lateinit var bottomDock: View
   private lateinit var appTitle: TextView
   private lateinit var tabHome: TextView
   private lateinit var tabCalendar: TextView
   private lateinit var tabSettings: TextView
+  private lateinit var statsText: TextView
+  private lateinit var noteInput: EditText
   private lateinit var pager: ViewPager2
   private lateinit var editTextarea: EditText
-  private lateinit var fabBtn: TextView
   private lateinit var toastBanner: TextView
 
   private var homeView: View? = null
@@ -70,10 +76,26 @@ class MainActivity : AppCompatActivity()
     if (uri != null)
     {
       syncHelper.connectUri(uri, state)
+      syncHelper.syncNow(state)
       persistState(syncFile = true, notifyWidgets = true)
+      refreshNotesList()
       refreshSettings()
       showToast("Sync connected")
     }
+  }
+
+  private val requestNotificationsPerm = registerForActivityResult(
+    ActivityResultContracts.RequestPermission()
+  ) { granted ->
+    state.notificationEnabled = granted
+    NotificationHelper.setEnabled(this, granted)
+    if (granted) NotificationHelper.show(this, false)
+    else
+    {
+      NotificationHelper.cancel(this)
+      showToast("Notification permission denied")
+    }
+    refreshSettings()
   }
 
   private val noteAdapter = NoteAdapter(
@@ -96,8 +118,9 @@ class MainActivity : AppCompatActivity()
     {
       if (intent?.action == ACTION_NOTE_ADDED)
       {
-        if (bridge.consumePendingQueue(state)) persistState(syncFile = state.syncFileUri.isNotBlank())
+        if (bridge.consumePendingQueue(state)) persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
         refreshNotesList()
+        refreshStats()
       }
     }
   }
@@ -108,6 +131,9 @@ class MainActivity : AppCompatActivity()
   {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+
+    if (handleFloatingIntent(intent)) return
+
     setContentView(R.layout.activity_main)
 
     state = KaruinState(this)
@@ -118,6 +144,7 @@ class MainActivity : AppCompatActivity()
     ioManager = KaruinIoManager(this, syncManager) { msg ->
       persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
       refreshNotesList()
+      refreshStats()
       refreshCalendar()
       refreshSettings()
       showToast(msg)
@@ -125,6 +152,8 @@ class MainActivity : AppCompatActivity()
     dialogs = KaruinDialogs(this, bridge, lockManager, ioManager)
     calendarGrid = CalendarGridBuilder(this, bridge) {
       persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
+      refreshNotesList()
+      refreshStats()
     }
     themeApplier = KaruinThemeApplier(bridge)
     pomodoro = KaruinPomodoroController(this, bridge)
@@ -134,26 +163,36 @@ class MainActivity : AppCompatActivity()
     setupPager()
     setupBackHandler()
     registerQueueReceiver()
+
+    if (state.syncFileUri.isNotBlank()) syncHelper.syncNow(state)
     if (bridge.consumePendingQueue(state)) persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
+
+    NotificationHelper.ensureMatchesPreference(this)
     applyVisualState()
+    switchScreen(state.currentScreen)
   }
 
   override fun onNewIntent(intent: Intent)
   {
     super.onNewIntent(intent)
     setIntent(intent)
+    if (handleFloatingIntent(intent)) return
     if (intent.action == ACTION_NOTE_ADDED)
     {
       if (bridge.consumePendingQueue(state)) persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
       refreshNotesList()
+      refreshStats()
     }
   }
 
   override fun onResume()
   {
     super.onResume()
+    if (state.syncFileUri.isNotBlank()) syncHelper.syncNow(state)
     if (bridge.consumePendingQueue(state)) persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
+    NotificationHelper.ensureMatchesPreference(this)
     refreshNotesList()
+    refreshStats()
     bridge.notifyWidgets()
   }
 
@@ -169,40 +208,75 @@ class MainActivity : AppCompatActivity()
     super.onDestroy()
   }
 
-  // --- SECTION: CHROME & LAYOUT ---
+  private fun handleFloatingIntent(intent: Intent?): Boolean
+  {
+    val action = intent?.action ?: return false
+    if (action == ACTION_OPEN_FLOATING)
+    {
+      runCatching { startService(Intent(this, FloatingWindowService::class.java)) }
+      finish()
+      return true
+    }
+    if (action == ACTION_CLOSE_FLOATING)
+    {
+      runCatching { stopService(Intent(this, FloatingWindowService::class.java)) }
+      finish()
+      return true
+    }
+    return false
+  }
+
   private fun bindChrome()
   {
     topBar = findViewById(R.id.top_bar)
+    topFade = findViewById(R.id.top_fade)
+    bottomDock = findViewById(R.id.bottom_dock)
     appTitle = findViewById(R.id.app_title)
     tabHome = findViewById(R.id.tab_home)
     tabCalendar = findViewById(R.id.tab_calendar)
     tabSettings = findViewById(R.id.tab_settings)
+    statsText = findViewById(R.id.stats_text)
+    noteInput = findViewById(R.id.note_in)
     pager = findViewById(R.id.screen_pager)
     editTextarea = findViewById(R.id.edit_textarea)
-    fabBtn = findViewById(R.id.fab_btn)
     toastBanner = findViewById(R.id.toast_banner)
 
-    appTitle.setOnClickListener {
-      bridge.playUiClick()
-      dialogs.showThemePicker(state) {
-        persistState()
-        applyVisualState()
-        refreshNotesList()
-        refreshCalendar()
-      }
-    }
     tabHome.setOnClickListener { switchScreen(0) }
     tabCalendar.setOnClickListener { if (state.calendarEnabled) switchScreen(1) }
     tabSettings.setOnClickListener { switchScreen(if (state.calendarEnabled) 2 else 1) }
 
-    fabBtn.setOnClickListener {
+    findViewById<View>(R.id.btn_sort).setOnClickListener {
       bridge.playUiClick()
-      if (editTextarea.visibility == View.VISIBLE) finishEditor()
-      else
+      state.sortAlphabetical = !state.sortAlphabetical
+      persistState(notifyWidgets = true)
+      refreshNotesList()
+    }
+
+    findViewById<View>(R.id.btn_submit).setOnClickListener {
+      bridge.playUiClick()
+      val raw = noteInput.text.toString()
+      val text = if (state.enterNewLine) raw.trimEnd() else raw.trim()
+      if (text.isEmpty()) return@setOnClickListener
+      if (text.startsWith("/"))
       {
-        switchScreen(0)
-        homeView?.findViewById<EditText>(R.id.note_in)?.requestFocus()
+        val tab = text.removePrefix("/").trim()
+        if (tab.isNotEmpty() && !state.categories.contains(tab))
+        {
+          state.categories.add(tab)
+          state.activeCategory = tab
+          state.categoryMeta[tab] = CategoryMeta(System.currentTimeMillis(), System.currentTimeMillis())
+          persistState(notifyWidgets = true)
+        }
       }
+      else if (!lockManager.isLocked(state, state.activeCategory))
+      {
+        val note = NoteItem(id = System.currentTimeMillis(), text = text, category = state.activeCategory)
+        if (state.addNoteBottom) state.notes.add(note) else state.notes.add(0, note)
+        persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
+      }
+      noteInput.setText("")
+      refreshNotesList()
+      refreshStats()
     }
   }
 
@@ -213,11 +287,13 @@ class MainActivity : AppCompatActivity()
       val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
       val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
       val bottomPad = maxOf(bars.bottom, ime.bottom)
-      topBar.setPadding(bars.left + 24, bars.top + 16, bars.right + 24, 16)
-      pager.setPadding(bars.left, 0, bars.right, bottomPad)
-      editTextarea.setPadding(bars.left + 32, bars.top + 32, bars.right + 32, bottomPad + 32)
-      toastBanner.translationY = -ime.bottom.toFloat()
-      fabBtn.translationY = -ime.bottom.toFloat()
+
+      topBar.setPadding(bars.left + 20, bars.top + 16, bars.right + 20, 12)
+      topFade.layoutParams = topFade.layoutParams.apply { height = bars.top + 118 }
+      bottomDock.translationY = -(bottomPad - bars.bottom).toFloat()
+      bottomDock.setPadding(12, 12, 12, 12)
+      editTextarea.setPadding(bars.left + 24, bars.top + 48, bars.right + 24, bottomPad + 24)
+      toastBanner.translationY = -bottomPad.toFloat()
       insets
     }
   }
@@ -248,7 +324,7 @@ class MainActivity : AppCompatActivity()
       {
         when (position)
         {
-          0 -> refreshNotesList()
+          0 -> { refreshNotesList(); refreshStats() }
           1 -> if (state.calendarEnabled) refreshCalendar() else refreshSettings()
           2 -> refreshSettings()
         }
@@ -260,9 +336,9 @@ class MainActivity : AppCompatActivity()
       override fun onPageSelected(position: Int)
       {
         state.currentScreen = position
-        if (!state.keepKeyboard) editTextarea.clearFocus()
+        if (!state.keepKeyboard) noteInput.clearFocus()
         updatePivotTabs()
-        updateFabVisibility()
+        syncBottomDock()
       }
     })
   }
@@ -300,9 +376,21 @@ class MainActivity : AppCompatActivity()
     bridge.playUiClick()
     val clamped = index.coerceIn(0, (pager.adapter?.itemCount ?: 1) - 1)
     state.currentScreen = clamped
-    pager.setCurrentItem(clamped, true)
+    pager.setCurrentItem(clamped, !state.removeTransitions)
     updatePivotTabs()
-    updateFabVisibility()
+    syncBottomDock()
+  }
+
+  private fun syncBottomDock()
+  {
+    bottomDock.visibility = if (state.currentScreen == 0 && editTextarea.visibility != View.VISIBLE)
+    {
+      View.VISIBLE
+    }
+    else
+    {
+      View.GONE
+    }
   }
 
   private fun updatePivotTabs()
@@ -323,21 +411,26 @@ class MainActivity : AppCompatActivity()
     style(tabSettings, active == settingsIndex)
   }
 
-  private fun updateFabVisibility()
-  {
-    val editing = editTextarea.visibility == View.VISIBLE
-    fabBtn.text = if (editing) ">>" else ">_"
-    fabBtn.visibility = if (editing || (state.showFab && state.currentScreen == 0)) View.VISIBLE else View.GONE
-  }
-
-  // --- SECTION: HOME ---
   private fun bindHome(root: View)
   {
-    val input = root.findViewById<EditText>(R.id.note_in)
     val notesList = root.findViewById<RecyclerView>(R.id.notes_list)
     notesList.layoutManager = LinearLayoutManager(this)
     notesList.adapter = noteAdapter
     dragHelper = noteAdapter.attachTo(notesList)
+
+    notesList.addOnScrollListener(object : RecyclerView.OnScrollListener()
+    {
+      override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int)
+      {
+        if (state.removeTransitions)
+        {
+          appTitle.visibility = View.GONE
+          return
+        }
+        val offset = recyclerView.computeVerticalScrollOffset()
+        appTitle.visibility = if (offset > 48) View.GONE else View.VISIBLE
+      }
+    })
 
     root.findViewById<View>(R.id.btn_tab_menu).setOnClickListener {
       bridge.playUiClick()
@@ -349,6 +442,7 @@ class MainActivity : AppCompatActivity()
           persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
           applyVisualState()
           refreshNotesList()
+          refreshStats()
           refreshCalendar()
           refreshSettings()
           msg?.let { showToast(it) }
@@ -356,44 +450,12 @@ class MainActivity : AppCompatActivity()
       )
     }
 
-    root.findViewById<View>(R.id.btn_sort).setOnClickListener {
-      bridge.playUiClick()
-      state.sortAlphabetical = !state.sortAlphabetical
-      persistState(notifyWidgets = true)
-      refreshNotesList()
-    }
-
-    root.findViewById<View>(R.id.btn_submit).setOnClickListener {
-      bridge.playUiClick()
-      val raw = input.text.toString()
-      val text = if (state.enterNewLine) raw.trimEnd() else raw.trim()
-      if (text.isEmpty()) return@setOnClickListener
-      if (text.startsWith("/"))
-      {
-        val tab = text.removePrefix("/").trim()
-        if (tab.isNotEmpty() && !state.categories.contains(tab))
-        {
-          state.categories.add(tab)
-          state.activeCategory = tab
-          state.categoryMeta[tab] = CategoryMeta(System.currentTimeMillis(), System.currentTimeMillis())
-          persistState(notifyWidgets = true)
-        }
-      }
-      else if (!lockManager.isLocked(state, state.activeCategory))
-      {
-        val note = NoteItem(id = System.currentTimeMillis(), text = text, category = state.activeCategory)
-        if (state.addNoteBottom) state.notes.add(note) else state.notes.add(0, note)
-        persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
-      }
-      input.setText("")
-      refreshNotesList()
-    }
-
     root.findViewById<View>(R.id.btn_move_selected).setOnClickListener {
       bridge.playUiClick()
       dialogs.showMoveSelectedDialog(state) {
         persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
         refreshNotesList()
+        refreshStats()
       }
     }
 
@@ -405,6 +467,7 @@ class MainActivity : AppCompatActivity()
     }
 
     refreshNotesList()
+    refreshStats()
   }
 
   private fun reorderStateNotes(fromDisplayIdx: Int, toDisplayIdx: Int)
@@ -421,11 +484,18 @@ class MainActivity : AppCompatActivity()
     persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
   }
 
+  private fun refreshStats()
+  {
+    val catNotes = state.notes.filter { it.category == state.activeCategory }
+    val rem = catNotes.count { !it.completed }
+    val comp = catNotes.count { it.completed }
+    statsText.text = "Remaining: $rem  Completed: $comp"
+  }
+
   private fun refreshNotesList()
   {
     val root = homeView ?: return
     val tabsBar = root.findViewById<LinearLayout>(R.id.tabs_bar)
-    val stats = root.findViewById<TextView>(R.id.stats_text)
     val ghost = root.findViewById<TextView>(R.id.ghost_line)
     val selectBar = root.findViewById<View>(R.id.select_bar)
     val selectCount = root.findViewById<TextView>(R.id.select_count)
@@ -439,13 +509,18 @@ class MainActivity : AppCompatActivity()
         setPadding(24, 12, 24, 12)
         setBackgroundColor(if (cat == state.activeCategory) palette.accent else palette.bg)
         setTextColor(if (cat == state.activeCategory) palette.accentTxt else palette.text)
-        setOnClickListener { bridge.playUiClick(); state.activeCategory = cat; persistState(); refreshNotesList() }
+        setOnClickListener {
+          bridge.playUiClick()
+          state.activeCategory = cat
+          persistState()
+          refreshNotesList()
+          refreshStats()
+        }
       }
       tabsBar.addView(tv)
     }
 
     val catNotes = state.notes.filter { it.category == state.activeCategory }
-    stats.text = "Remaining: ${catNotes.count { !it.completed }}   Completed: ${catNotes.count { it.completed }}"
     selectBar.visibility = if (state.selectMode) View.VISIBLE else View.GONE
     selectCount.text = "${state.selectedNoteIds.size} selected"
 
@@ -477,6 +552,7 @@ class MainActivity : AppCompatActivity()
     note.updatedAt = System.currentTimeMillis()
     persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
     refreshNotesList()
+    refreshStats()
   }
 
   private fun toggleSelect(id: Long)
@@ -510,6 +586,7 @@ class MainActivity : AppCompatActivity()
         4 -> dialogs.showMoveNoteDialog(state, note) {
           persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
           refreshNotesList()
+          refreshStats()
         }
         5 -> { state.selectMode = true; state.selectedNoteIds.add(note.id); refreshNotesList() }
         6 -> {
@@ -517,6 +594,7 @@ class MainActivity : AppCompatActivity()
           state.recycleBin.add(note)
           persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
           refreshNotesList()
+          refreshStats()
           refreshSettings()
         }
       }
@@ -525,7 +603,6 @@ class MainActivity : AppCompatActivity()
     menu.show()
   }
 
-  // --- SECTION: EDITOR ---
   private fun startNoteEditor(note: NoteItem)
   {
     state.editingNoteId = note.id
@@ -533,7 +610,7 @@ class MainActivity : AppCompatActivity()
     editTextarea.setText(note.text)
     editTextarea.visibility = View.VISIBLE
     editTextarea.requestFocus()
-    updateFabVisibility()
+    syncBottomDock()
   }
 
   private fun finishEditor()
@@ -552,11 +629,11 @@ class MainActivity : AppCompatActivity()
     state.editingTabName = null
     editTextarea.visibility = View.GONE
     persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
-    updateFabVisibility()
+    syncBottomDock()
     refreshNotesList()
+    refreshStats()
   }
 
-  // --- SECTION: CALENDAR & SETTINGS ---
   private fun bindCalendar(root: View)
   {
     val timer = root.findViewById<TextView>(R.id.pomodoro_timer)
@@ -571,6 +648,10 @@ class MainActivity : AppCompatActivity()
     bindPreset(R.id.pomo_5, 5)
     bindPreset(R.id.pomo_15, 15)
     bindPreset(R.id.pomo_50, 50)
+    root.findViewById<View>(R.id.pomo_stop)?.setOnClickListener {
+      pomodoro.stop()
+      timer.text = "00:00"
+    }
     timer.setOnLongClickListener {
       pomodoro.stop()
       timer.text = "00:00"
@@ -589,6 +670,8 @@ class MainActivity : AppCompatActivity()
 
   private fun bindSettings(root: View)
   {
+    bindThemeGrid(root)
+
     val trashList = root.findViewById<RecyclerView>(R.id.trash_list)
     trashList.layoutManager = LinearLayoutManager(this)
     trashList.adapter = trashAdapter
@@ -605,19 +688,43 @@ class MainActivity : AppCompatActivity()
       }
     }
 
-    wireSwitch(R.id.sw_show_fab, { state.showFab }, { state.showFab = it })
+    val swNotif = root.findViewById<SwitchMaterial>(R.id.sw_status_notification)
+    swNotif.isChecked = state.notificationEnabled
+    swNotif.setOnCheckedChangeListener { _, checked ->
+      bridge.playUiClick()
+      if (checked)
+      {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+        {
+          requestNotificationsPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+          return@setOnCheckedChangeListener
+        }
+        state.notificationEnabled = true
+        NotificationHelper.setEnabled(this, true)
+        NotificationHelper.show(this, false)
+      }
+      else
+      {
+        state.notificationEnabled = false
+        NotificationHelper.setEnabled(this, false)
+        NotificationHelper.cancel(this)
+      }
+    }
+
     wireSwitch(R.id.sw_keep_keyboard, { state.keepKeyboard }, { state.keepKeyboard = it })
     wireSwitch(R.id.sw_add_bottom, { state.addNoteBottom }, { state.addNoteBottom = it })
     wireSwitch(R.id.sw_move_completed_bottom, { state.moveCompletedBottom }, { state.moveCompletedBottom = it })
-    wireSwitch(R.id.sw_sort_alpha, { state.sortAlphabetical }, { state.sortAlphabetical = it })
+    wireSwitch(R.id.sw_sort_alpha, { state.sortAlphabetical }, { state.sortAlphabetical = it; refreshNotesList(); refreshStats() })
     wireSwitch(R.id.sw_enter_newline, { state.enterNewLine }, { state.enterNewLine = it })
     wireSwitch(R.id.sw_disable_screenshots, { state.disableScreenshots }, { state.disableScreenshots = it })
+    wireSwitch(R.id.sw_remove_transitions, { state.removeTransitions }, { state.removeTransitions = it })
     wireSwitch(R.id.sw_calendar_enabled, { state.calendarEnabled }, {
       state.calendarEnabled = it
       pager.adapter?.notifyDataSetChanged()
       if (!it && state.currentScreen > 0) switchScreen(0)
     })
-    wireSwitch(R.id.sw_week_monday, { state.weekStartsMonday }, { state.weekStartsMonday = it })
+    wireSwitch(R.id.sw_week_monday, { state.weekStartsMonday }, { state.weekStartsMonday = it; refreshCalendar() })
 
     root.findViewById<View>(R.id.btn_set_sync).setOnClickListener {
       bridge.playUiClick()
@@ -629,6 +736,7 @@ class MainActivity : AppCompatActivity()
       val ok = syncHelper.syncNow(state)
       persistState(notifyWidgets = true)
       refreshNotesList()
+      refreshStats()
       refreshSettings()
       showToast(if (ok) "Synced" else "Sync check failed")
     }
@@ -650,10 +758,46 @@ class MainActivity : AppCompatActivity()
     refreshSettings()
   }
 
+  private fun bindThemeGrid(root: View)
+  {
+    val grid = root.findViewById<GridLayout>(R.id.theme_grid)
+    grid.removeAllViews()
+    val palettes = ThemeEngine.allPalettes(state.customThemes)
+    val current = ThemeEngine.paletteForKey(state.currentTheme, state.customThemes)
+
+    for (p in palettes)
+    {
+      val selected = p.key == state.currentTheme
+      val btn = Button(this).apply {
+        text = p.label
+        textSize = 11f
+        setBackgroundColor(if (selected) current.accent else current.surface)
+        setTextColor(if (selected) current.accentTxt else current.text)
+        layoutParams = GridLayout.LayoutParams().apply {
+          width = 0
+          height = GridLayout.LayoutParams.WRAP_CONTENT
+          columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+          setMargins(4, 4, 4, 4)
+        }
+        setOnClickListener {
+          bridge.playUiClick()
+          state.currentTheme = p.key
+          persistState()
+          applyVisualState()
+          bindThemeGrid(root)
+          refreshNotesList()
+          refreshCalendar()
+        }
+      }
+      grid.addView(btn)
+    }
+  }
+
   private fun refreshSettings()
   {
     val root = settingsView ?: return
     root.findViewById<TextView>(R.id.sync_path_display).text = state.syncFileUri.ifBlank { "No sync target set." }
+    root.findViewById<SwitchMaterial>(R.id.sw_status_notification)?.isChecked = state.notificationEnabled
     trashAdapter.submit(state.recycleBin.toList())
   }
 
@@ -666,6 +810,7 @@ class MainActivity : AppCompatActivity()
     state.notes.add(0, item)
     persistState(syncFile = state.syncFileUri.isNotBlank(), notifyWidgets = true)
     refreshNotesList()
+    refreshStats()
     refreshSettings()
   }
 
@@ -676,13 +821,13 @@ class MainActivity : AppCompatActivity()
     ThemeEngine.setScreenshotDisabled(this, state.disableScreenshots)
     themeApplier.applyChrome(
       topBar, appTitle, tabHome, tabCalendar, tabSettings,
-      editTextarea, fabBtn, toastBanner, palette, state.uiScale
+      editTextarea, statsText, toastBanner, palette, state.uiScale
     )
     themeApplier.applyScreen(homeView, palette, state.uiScale)
     themeApplier.applyScreen(calendarView, palette, state.uiScale)
     themeApplier.applyScreen(settingsView, palette, state.uiScale)
     updatePivotTabs()
-    updateFabVisibility()
+    syncBottomDock()
   }
 
   private fun showToast(message: String)

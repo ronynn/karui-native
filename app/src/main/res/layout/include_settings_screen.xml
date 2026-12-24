@@ -3,71 +3,132 @@
   xmlns:android="http://schemas.android.com/apk/res/android"
   android:layout_width="match_parent"
   android:layout_height="match_parent"
-  android:padding="14dp">
+  android:clipToPadding="false"
+  android:paddingStart="16dp"
+  android:paddingEnd="16dp"
+  android:paddingTop="126dp"
+  android:paddingBottom="136dp">
 
   <LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_show_fab" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Show quick button" />
-    <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_keep_keyboard" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Keep keyboard on tab switch" />
-    <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_add_bottom" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Add new notes at bottom" />
-    <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_move_completed_bottom" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Move completed notes down" />
-    <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_sort_alpha" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Sort alphabetically" />
-    <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_enter_newline" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Enter inserts newline" />
-    <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_disable_screenshots" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Block screenshots" />
-    <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_calendar_enabled" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Enable calendar tab" />
-    <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_week_monday" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Week starts Monday" />
-
-    <TextView
-      android:id="@+id/sync_path_display"
+    <LinearLayout
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:layout_marginTop="12dp"
-      android:textColor="#928374" />
+      android:orientation="vertical"
+      android:padding="14dp"
+      android:background="@drawable/box_frame">
+
+      <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Box 3: Visuals &amp; Usage"
+        android:textColor="#fabd2f"
+        android:textSize="12sp"
+        android:layout_marginBottom="8dp" />
+
+      <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Themes"
+        android:textColor="#ebdbb2"
+        android:layout_marginBottom="6dp" />
+
+      <GridLayout
+        android:id="@+id/theme_grid"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:columnCount="3" />
+
+      <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_status_notification" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Quick note from status bar" />
+      <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_keep_keyboard" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Keep keyboard on tab switch" />
+      <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_add_bottom" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Add notes to bottom" />
+      <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_move_completed_bottom" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Move marked notes down" />
+      <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_sort_alpha" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Sort alphabetically" />
+      <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_enter_newline" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Enter inserts newline" />
+      <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_disable_screenshots" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Disable screenshots" />
+      <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_remove_transitions" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Remove transitions" />
+      <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_calendar_enabled" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Calendar tab" />
+      <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/sw_week_monday" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Start week on Monday" />
+    </LinearLayout>
 
     <LinearLayout
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:orientation="horizontal"
-      android:layout_marginTop="6dp">
+      android:orientation="vertical"
+      android:layout_marginTop="16dp"
+      android:padding="14dp"
+      android:background="@drawable/box_frame">
 
-      <Button android:id="@+id/btn_set_sync" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Pick .md" />
-      <Button android:id="@+id/btn_sync_now" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp" android:text="Sync now" />
+      <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Box 5: Data &amp; Recycle Bin"
+        android:textColor="#fabd2f"
+        android:textSize="12sp"
+        android:layout_marginBottom="8dp" />
+
+      <TextView
+        android:id="@+id/sync_path_display"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="#928374" />
+
+      <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:layout_marginTop="8dp">
+
+        <Button android:id="@+id/btn_set_sync" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Set Sync" />
+        <Button android:id="@+id/btn_sync_now" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp" android:text="Sync Now" />
+      </LinearLayout>
+
+      <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/trash_list"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:nestedScrollingEnabled="false" />
+
+      <Button
+        android:id="@+id/btn_clear_trash"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Clear Recycle Bin" />
     </LinearLayout>
 
-    <TextView
+    <LinearLayout
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
+      android:orientation="vertical"
       android:layout_marginTop="16dp"
-      android:text="Trash"
-      android:textColor="#fabd2f" />
+      android:padding="14dp"
+      android:background="@drawable/box_frame">
 
-    <androidx.recyclerview.widget.RecyclerView
-      android:id="@+id/trash_list"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:nestedScrollingEnabled="false" />
+      <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Box 6: Quotes"
+        android:textColor="#fabd2f"
+        android:textSize="12sp"
+        android:layout_marginBottom="6dp" />
 
-    <Button
-      android:id="@+id/btn_clear_trash"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:layout_marginTop="6dp"
-      android:text="Clear trash" />
+      <TextView
+        android:id="@+id/quote_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="#ebdbb2" />
 
-    <TextView
-      android:id="@+id/quote_text"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:layout_marginTop="18dp"
-      android:textColor="#ebdbb2" />
-
-    <TextView
-      android:id="@+id/quote_author"
-      android:layout_width="match_parent"
-      android:layout_height="wrap_content"
-      android:textColor="#928374" />
+      <TextView
+        android:id="@+id/quote_author"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="#928374" />
+    </LinearLayout>
   </LinearLayout>
 </androidx.core.widget.NestedScrollView>

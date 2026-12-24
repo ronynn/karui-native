@@ -25,8 +25,8 @@ import java.util.List;
 
 public class NotesWidgetProvider extends AppWidgetProvider
 {
-  public static final String ACTION_WIDGET_SORT = "io.github.ronynn.karui.ACTION_WIDGET_SORT";
-  public static final String ACTION_WIDGET_ADD_NOTE = "io.github.ronynn.karui.ACTION_WIDGET_ADD_NOTE";
+  public static final String ACTION_WIDGET_SORT = "io.github.ronynn.karuin.ACTION_WIDGET_SORT";
+  public static final String ACTION_WIDGET_ADD_NOTE = "io.github.ronynn.karuin.ACTION_WIDGET_ADD_NOTE";
 
   private static final int BASE_BACKGROUND_COLOR = 0xFF2C2C2C;
 
