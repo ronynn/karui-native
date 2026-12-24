@@ -45,6 +45,12 @@ class KaruinState(private val context: Context)
     notificationEnabled = NotificationHelper.isEnabled(context)
   }
 
+  fun isTabLocked(tab: String): Boolean
+  {
+    val salt = categoryMeta[tab]?.lockSalt ?: return false
+    return salt.contains(":") && !unlockedTabs.contains(tab)
+  }
+
   fun loadPrefs()
   {
     currentScreen = prefs.getInt("currentScreen", 0)
@@ -91,10 +97,11 @@ class KaruinState(private val context: Context)
         {
           val k = keys.next()
           val m = obj.optJSONObject(k) ?: continue
+          val salt = m.optString("lockSalt", "").ifBlank { null }
           categoryMeta[k] = CategoryMeta(
             createdAt = m.optLong("createdAt", 0L),
             updatedAt = m.optLong("updatedAt", 0L),
-            lockSalt = m.optString("lockSalt", "").ifBlank { null }
+            lockSalt = salt
           )
         }
       }

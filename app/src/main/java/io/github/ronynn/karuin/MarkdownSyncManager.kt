@@ -45,10 +45,11 @@ class MarkdownSyncManager(private val context: Context)
       val text = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
         ?: return false
       val (cats, imported) = CleanMarkdownCodec.decode(text, state.notes)
+      val now = System.currentTimeMillis()
       for (c in cats)
       {
         if (!state.categories.contains(c)) state.categories.add(c)
-        state.categoryMeta.putIfAbsent(c, CategoryMeta(System.currentTimeMillis(), System.currentTimeMillis()))
+        state.categoryMeta.putIfAbsent(c, CategoryMeta(createdAt = now, updatedAt = now))
       }
       val byId = state.notes.associateBy { it.id }.toMutableMap()
       for (n in imported)
