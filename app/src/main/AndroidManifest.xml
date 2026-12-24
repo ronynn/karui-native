@@ -11,7 +11,7 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <uses-permission android:name="android.permission.CAMERA" />
-  
+
   <application
     android:allowBackup="true"
     android:icon="@mipmap/ic_launcher"
@@ -20,27 +20,23 @@
     tools:ignore="GoogleAppIndexingWarning">
 
     <activity
+      android:name=".MainActivity"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode"
-      android:name="io.github.ronynn.karui.MainActivity"
       android:exported="true"
       android:launchMode="singleTask"
       android:resizeableActivity="true"
       android:allowEmbedded="true">
-
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
-
       <intent-filter>
         <action android:name="android.intent.action.ASSIST" />
         <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>
-
       <meta-data
         android:name="android.app.shortcuts"
         android:resource="@xml/shortcuts" />
-
     </activity>
 
     <activity
@@ -48,12 +44,12 @@
       android:theme="@android:style/Theme.Translucent.NoTitleBar"
       android:excludeFromRecents="true"
       android:exported="true">
-      <intent-filter android:label="Copy to Karui">
+      <intent-filter android:label="Copy to Karuin">
         <action android:name="android.intent.action.PROCESS_TEXT" />
         <category android:name="android.intent.category.DEFAULT" />
         <data android:mimeType="text/plain" />
       </intent-filter>
-      <intent-filter android:label="Karui">
+      <intent-filter android:label="Karuin">
         <action android:name="android.intent.action.SEND" />
         <category android:name="android.intent.category.DEFAULT" />
         <data android:mimeType="text/plain" />
@@ -76,10 +72,12 @@
 
     <receiver android:name=".WidgetToggleReceiver" android:exported="false" />
 
-    <receiver android:name=".NotesWidgetProvider" android:exported="true">
+    <receiver
+      android:name=".NotesWidgetProvider"
+      android:exported="true">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-        <action android:name="io.github.ronynn.karui.ACTION_NOTE_ADDED" />
+        <action android:name="io.github.ronynn.karuin.ACTION_NOTE_ADDED" />
       </intent-filter>
       <meta-data
         android:name="android.appwidget.provider"
@@ -88,7 +86,9 @@
 
     <receiver android:name=".CalendarNotificationReceiver" android:exported="false" />
 
-    <receiver android:name=".BootReceiver" android:exported="true">
+    <receiver
+      android:name=".BootReceiver"
+      android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.BOOT_COMPLETED" />
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
@@ -100,11 +100,10 @@
       android:permission="android.permission.BIND_REMOTEVIEWS"
       android:exported="false" />
 
-    <!-- NEW: Quick Settings Tile -->
     <service
       android:name=".FloatingWindowService"
       android:exported="false" />
-    
+
     <service
       android:name=".PomodoroFloatingService"
       android:exported="false"
@@ -116,7 +115,7 @@
 
     <service
       android:name=".KaruiTileService"
-      android:label="Karui Tile"
+      android:label="Karuin Tile"
       android:icon="@drawable/ic_note"
       android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
       android:exported="true">
@@ -125,49 +124,43 @@
       </intent-filter>
     </service>
 
-
     <activity
-    android:name=".ScannerActivity"
-    android:exported="true"
-    android:theme="@android:style/Theme.Material.NoActionBar"
-    android:screenOrientation="portrait" />
+      android:name=".ScannerActivity"
+      android:exported="true"
+      android:theme="@android:style/Theme.Material.NoActionBar"
+      android:screenOrientation="portrait" />
 
-<service
-    android:name=".KaruiScanTileService"
-    android:label="Scan into Karui"
-    android:icon="@drawable/ic_qr_scan"
-    android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-    android:exported="true">
-  <intent-filter>
-    <action android:name="android.service.quicksettings.action.QS_TILE" />
-  </intent-filter>
-</service>
+    <service
+      android:name=".KaruiScanTileService"
+      android:label="Scan into Karuin"
+      android:icon="@drawable/ic_qr_scan"
+      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.service.quicksettings.action.QS_TILE" />
+      </intent-filter>
+    </service>
 
-
-<!-- Voice interaction -->
-<service
-    android:name=".KaruiVoiceInteractionService"
-    android:exported="true"
-    android:permission="android.permission.BIND_VOICE_INTERACTION">
-    <meta-data
+    <service
+      android:name=".KaruiVoiceInteractionService"
+      android:exported="true"
+      android:permission="android.permission.BIND_VOICE_INTERACTION">
+      <meta-data
         android:name="android.voice_interaction"
         android:resource="@xml/interaction_service" />
-    <intent-filter>
+      <intent-filter>
         <action android:name="android.service.voice.VoiceInteractionService" />
-    </intent-filter>
-</service>
+      </intent-filter>
+    </service>
 
-<service
-    android:name=".KaruiSessionService"
-    android:exported="true"
-    android:permission="android.permission.BIND_VOICE_INTERACTION" />
+    <service
+      android:name=".KaruiSessionService"
+      android:exported="true"
+      android:permission="android.permission.BIND_VOICE_INTERACTION" />
 
-<service
-    android:name=".KaruiRecognitionService"
-    android:exported="true"
-    android:permission="android.permission.BIND_VOICE_INTERACTION" />
-
-
-    
+    <service
+      android:name=".KaruiRecognitionService"
+      android:exported="true"
+      android:permission="android.permission.BIND_VOICE_INTERACTION" />
   </application>
 </manifest>

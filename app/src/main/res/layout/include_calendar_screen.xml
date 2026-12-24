@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:padding="14dp">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <TextView
+      android:id="@+id/pomodoro_timer"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:gravity="center"
+      android:text="25:00"
+      android:textSize="32sp"
+      android:textColor="#fabd2f"
+      android:padding="12dp" />
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="horizontal"
+      android:gravity="center">
+
+      <Button android:id="@+id/pomo_25" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="25m" />
+      <Button android:id="@+id/pomo_5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="5m" />
+      <Button android:id="@+id/pomo_15" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="15m" />
+      <Button android:id="@+id/pomo_50" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="50m" />
+    </LinearLayout>
+
+    <LinearLayout
+      android:id="@+id/calendar_container"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:orientation="vertical"
+      android:layout_marginTop="16dp" />
+  </LinearLayout>
+</ScrollView>

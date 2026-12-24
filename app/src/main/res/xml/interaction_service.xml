@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <voice-interaction-service
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    android:sessionService="io.github.ronynn.karui.KaruiSessionService"
-    android:recognitionService="io.github.ronynn.karui.KaruiRecognitionService"
-    android:supportsAssist="true" />
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  android:sessionService="io.github.ronynn.karuin.KaruiSessionService"
+  android:recognitionService="io.github.ronynn.karuin.KaruiRecognitionService"
+  android:supportsAssist="true" />

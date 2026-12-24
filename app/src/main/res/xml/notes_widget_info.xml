@@ -7,8 +7,7 @@
   android:targetCellWidth="3"
   android:targetCellHeight="2"
   android:updatePeriodMillis="1800000"
-  android:configure="io.github.ronynn.karui.WidgetConfigActivity"
+  android:configure="io.github.ronynn.karuin.WidgetConfigActivity"
   android:initialLayout="@layout/widget_layout"
   android:resizeMode="horizontal|vertical"
-  android:widgetCategory="home_screen">
-</appwidget-provider>
+  android:widgetCategory="home_screen" />

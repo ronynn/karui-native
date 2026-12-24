@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+  xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical"
+  android:padding="12dp">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical">
+
+    <HorizontalScrollView
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:scrollbars="none">
+
+      <LinearLayout
+        android:id="@+id/tabs_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <TextView
+      android:id="@+id/btn_tab_menu"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:paddingStart="12dp"
+      android:paddingEnd="8dp"
+      android:paddingTop="8dp"
+      android:paddingBottom="8dp"
+      android:text=":"
+      android:textSize="18sp"
+      android:textColor="#fabd2f" />
+  </LinearLayout>
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:layout_marginTop="8dp">
+
+    <EditText
+      android:id="@+id/note_in"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:hint="Add note or /tab..."
+      android:textColor="#fbf1c7"
+      android:textColorHint="#928374"
+      android:background="#282828"
+      android:padding="10dp"
+      android:inputType="textMultiLine|textCapSentences"
+      android:maxLines="4" />
+
+    <Button
+      android:id="@+id/btn_sort"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="6dp"
+      android:text="A-Z" />
+
+    <Button
+      android:id="@+id/btn_submit"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="6dp"
+      android:text="+" />
+  </LinearLayout>
+
+  <TextView
+    android:id="@+id/stats_text"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:textColor="#928374"
+    android:textSize="12sp" />
+
+  <LinearLayout
+    android:id="@+id/select_bar"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:visibility="gone"
+    android:paddingTop="6dp"
+    android:paddingBottom="6dp">
+
+    <TextView
+      android:id="@+id/select_count"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:textColor="#fabd2f" />
+
+    <Button
+      android:id="@+id/btn_move_selected"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:text="Move" />
+
+    <Button
+      android:id="@+id/select_cancel"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="6dp"
+      android:text="Done" />
+  </LinearLayout>
+
+  <TextView
+    android:id="@+id/ghost_line"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:visibility="gone"
+    android:padding="16dp"
+    android:textColor="#928374" />
+
+  <androidx.recyclerview.widget.RecyclerView
+    android:id="@+id/notes_list"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:layout_marginTop="6dp" />
+</LinearLayout>

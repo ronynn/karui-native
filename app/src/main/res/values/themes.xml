@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.Karuin" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <item name="android:windowBackground">#282828</item>
+    <item name="colorPrimary">#fabd2f</item>
+    <item name="colorOnPrimary">#282828</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+  </style>
+</resources>
